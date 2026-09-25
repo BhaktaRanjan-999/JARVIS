@@ -23,6 +23,19 @@ def set_offscreen_qt():
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def q_app():
+    """Ensure a global GUI QApplication exists for all tests needing Qt."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if not app:
+        app = QApplication([])
+    yield app
+    for widget in app.topLevelWidgets():
+        widget.deleteLater()
+    app.processEvents()
+
+
 @pytest.fixture
 def temp_dir():
     """Provide a temporary directory for file-based tests."""

@@ -118,5 +118,14 @@ Powered by Pydantic V2 and `pydantic-settings`. Supports nested environment vari
 
 ### 3.9 Desktop UI & Tray (`app/ui/`)
 - PySide6 desktop HUD with dark mode styling and status indicators.
-- System tray integration with quick actions (Open, Status, Pause/Resume, Settings, Security, Skills, Diagnostics, Exit).
-- Overrides window close event to minimize to tray instead of terminating the background process.
+- System tray integration with dynamic state icons (`STARTING`, `READY`, `PAUSED`, `ERROR`) and menu actions.
+- Configurable window close behavior: when `close_to_tray` is enabled, closing the window minimizes to tray instead of terminating the background process.
+
+### 3.10 Windows Auto-Startup (`app/system/startup.py`)
+- Manages `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`.
+- Operates under standard user privileges without requiring UAC elevation.
+- Utilizes `pythonw.exe` when available to ensure completely silent launch on Windows login without opening a black command prompt window.
+
+### 3.11 Single-Instance Enforcement (`app/core/single_instance.py`)
+- Uses Qt local IPC (`QLocalServer` / `QLocalSocket`) mapped to `jarvis_instance_server_{user}`.
+- If a user launches a duplicate JARVIS process, the secondary process notifies the running instance with `SHOW`, brings the existing main window to the foreground, and exits cleanly with exit code 0.

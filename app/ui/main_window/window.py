@@ -296,6 +296,26 @@ class MainWindow(QMainWindow):
         diag_lines = [f"{k.upper()}: {v}" for k, v in self.lifecycle.service_statuses.items()]
         self.append_system_message("Diagnostic Report:\n" + "\n".join(diag_lines))
 
+    def minimize_to_tray(self) -> None:
+        """Explicitly minimize the main window to the Windows system tray."""
+        self.hide()
+        if self.lifecycle.container.tray_manager:
+            self.lifecycle.container.tray_manager.show_message(
+                "JARVIS",
+                "JARVIS is minimized in the system tray.",
+            )
+        logger.info("Main window minimized to tray", event="window_minimize_to_tray")
+
+    def restore_from_tray(self) -> None:
+        """Restore and focus the main window from the Windows system tray."""
+        self.show_and_activate()
+        logger.info("Main window restored from tray", event="window_restore_from_tray")
+
+    def exit_app(self) -> None:
+        """Explicitly exit JARVIS application completely."""
+        logger.info("Exit requested from main window", event="window_exit_app")
+        self.lifecycle.shutdown()
+
     def show_and_activate(self) -> None:
         """Bring window to foreground and focus."""
         if self.isMinimized():
@@ -305,12 +325,11 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Intercept close event: minimize to tray instead of quitting process."""
-        event.ignore()
-        self.hide()
-        if self.lifecycle.container.tray_manager:
-            self.lifecycle.container.tray_manager.show_message(
-                "JARVIS",
-                "JARVIS is still active in the system tray. Use the tray menu to exit completely.",
-            )
-        logger.info("Main window closed by user, minimized to background tray", event="window_hide_to_tray")
+        """Handle window close event: minimize to tray or quit depending on settings."""
+        if getattr(self.settings.ui, "close_to_tray", True):
+            event.ignore()
+            self.minimize_to_tray()
+        else:
+            event.accept()
+            logger.info("Main window closed, close_to_tray disabled. Shutting down JARVIS.", event="window_close_shutdown")
+            self.lifecycle.shutdown()

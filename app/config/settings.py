@@ -93,6 +93,7 @@ class UISettings(BaseModel):
     opacity: float = Field(default=0.98, ge=0.5, le=1.0, description="Window opacity")
     window_width: int = Field(default=950, description="Main window initial width in pixels")
     window_height: int = Field(default=680, description="Main window initial height in pixels")
+    close_to_tray: bool = Field(default=True, description="Minimize window to system tray when closed")
 
 
 class Settings(BaseSettings):

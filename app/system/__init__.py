@@ -1,4 +1,5 @@
-"""Windows OS integration and system control subsystem placeholder.
+"""Windows OS integration and system control subsystem."""
 
-[PLACEHOLDER] To be developed in Windows integration phase.
-"""
+from app.system.startup import WindowsStartupManager
+
+__all__ = ["WindowsStartupManager"]

@@ -32,6 +32,11 @@ def parse_arguments() -> argparse.Namespace:
         help="Launch with main desktop window visible immediately (overrides start_minimized)",
     )
     parser.add_argument(
+        "--minimized",
+        action="store_true",
+        help="Launch directly into background system tray (overrides show)",
+    )
+    parser.add_argument(
         "--diagnostics",
         action="store_true",
         help="Run self-test diagnostics, print system readiness report, and exit",
@@ -71,6 +76,8 @@ def main() -> int:
 
     if args.show:
         settings.app.start_minimized = False
+    elif args.minimized:
+        settings.app.start_minimized = True
 
     lifecycle = ApplicationLifecycle(settings)
 
@@ -95,12 +102,23 @@ def main() -> int:
 
     # 3. Standard Windows desktop mode with PySide6 & System Tray
     success = lifecycle.initialize(headless=False)
+
+    # If this was a secondary instance, exit cleanly
+    if lifecycle.is_duplicate_instance:
+        print("[JARVIS] Existing instance is already running. Brought running window to foreground.")
+        return 0
+
     if not success:
         print("[JARVIS] Failed to initialize lifecycle services.")
         return 1
 
     ui_app = lifecycle.container.ui_app
     if ui_app:
+        # Check if any services had non-fatal startup warnings and notify
+        for svc, stat in lifecycle.service_statuses.items():
+            if "DEGRADED" in stat or "FAILED" in stat:
+                ui_app.notify_startup_error(svc.upper(), stat)
+
         exit_code = ui_app.exec()
         lifecycle.shutdown()
         return exit_code

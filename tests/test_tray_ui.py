@@ -25,7 +25,7 @@ def test_ui_app_and_tray_initialization(test_settings):
     lifecycle.initialize(headless=True)  # Init core services first
 
     ui_app = JarvisApp(lifecycle)
-    ui_app.initialize()
+    ui_app.initialize(enable_single_instance=False)
 
     assert ui_app.qt_app is not None
     assert ui_app.main_window is not None

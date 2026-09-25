@@ -53,6 +53,7 @@ class ApplicationLifecycle:
         self.service_statuses: dict[str, str] = {}
         self._state_callbacks: list[Callable[[LifecycleState], None]] = []
         self._is_headless = False
+        self.is_duplicate_instance = False
 
     def register_state_listener(self, callback: Callable[[LifecycleState], None]) -> None:
         """Register a callback for lifecycle state changes."""
@@ -99,6 +100,8 @@ class ApplicationLifecycle:
             # 6. Tray & UI Application Shell
             if not headless:
                 self._initialize_tray_and_ui()
+                if self.is_duplicate_instance:
+                    return True
             else:
                 self.service_statuses["ui"] = "HEADLESS"
                 self.service_statuses["tray"] = "HEADLESS"
@@ -187,7 +190,14 @@ class ApplicationLifecycle:
         try:
             from app.ui.app import JarvisApp
             ui_app = JarvisApp(self)
-            ui_app.initialize()
+            is_primary = ui_app.initialize()
+            if not is_primary:
+                self.is_duplicate_instance = True
+                self.service_statuses["ui"] = "DUPLICATE_EXIT"
+                self.service_statuses["tray"] = "DUPLICATE_EXIT"
+                logger.info("Secondary instance detected. Exiting gracefully.", event="duplicate_instance_detected")
+                return
+
             self.container.ui_app = ui_app
             self.container.tray_manager = ui_app.tray_manager
             self.container.main_window = ui_app.main_window
