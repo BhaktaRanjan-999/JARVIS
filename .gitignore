@@ -56,6 +56,12 @@ logs/
 .env.*.local
 *.key
 *.pem
+data/plugins/secrets.json
+data/screenshots/*
+!data/screenshots/.gitkeep
+data/temp_vision/*
+data/backups/*
+.jarvis/backups/*
 
 # IDE & Editor files
 .vscode/

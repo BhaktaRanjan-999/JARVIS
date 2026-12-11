@@ -1,0 +1,26 @@
+{
+  "id": "system_summary",
+  "name": "System Summary Skill",
+  "version": "1.0.0",
+  "description": "Safe, read-only diagnostic skill providing consolidated hardware, OS, and resource utilization summaries.",
+  "author": "JARVIS Engineering Team",
+  "min_jarvis_version": "1.0.0",
+  "entry_point": "plugin:SystemSummaryPlugin",
+  "capabilities": [
+    "system.info"
+  ],
+  "permissions": [
+    "READ"
+  ],
+  "config_schema": {
+    "include_disk": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "dependencies": [],
+  "event_subscriptions": [
+    "USER_COMMAND"
+  ],
+  "event_emissions": []
+}

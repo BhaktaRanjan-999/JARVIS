@@ -7,6 +7,7 @@ Ensures silent startup on Windows login without console window flashes.
 from pathlib import Path
 import sys
 from typing import Optional
+from app.config.paths import get_resource_dir
 from app.logging import get_logger
 
 logger = get_logger("system.startup")
@@ -19,7 +20,7 @@ class WindowsStartupManager:
 
     def __init__(self, app_name: str = "JARVIS", script_path: Optional[Path] = None):
         self.app_name = app_name
-        self.script_path = (script_path or (Path.cwd() / "main.py")).resolve()
+        self.script_path = (script_path or (get_resource_dir() / "main.py")).resolve()
 
     def _get_python_executable(self) -> str:
         """Determine appropriate Python binary (prefers pythonw.exe to prevent console flash)."""
@@ -31,8 +32,11 @@ class WindowsStartupManager:
 
     def get_launch_command(self, extra_args: str = "--minimized") -> str:
         """Construct quoted launch command line for Windows registry."""
-        python_exe = self._get_python_executable()
-        cmd = f'"{python_exe}" "{self.script_path}"'
+        if getattr(sys, "frozen", False):
+            cmd = f'"{sys.executable}"'
+        else:
+            python_exe = self._get_python_executable()
+            cmd = f'"{python_exe}" "{self.script_path}"'
         if extra_args:
             cmd += f" {extra_args}"
         return cmd

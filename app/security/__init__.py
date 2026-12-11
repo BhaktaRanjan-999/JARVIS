@@ -8,6 +8,8 @@ from app.security.policy import (
     ConfirmationDeniedError,
 )
 from app.security.audit import SecurityAuditor
+from app.security.confirmation import ConfirmationManager
+from app.security.path_validator import PathValidator
 
 __all__ = [
     "PermissionLevel",
@@ -16,4 +18,6 @@ __all__ = [
     "PermissionDeniedError",
     "ConfirmationDeniedError",
     "SecurityAuditor",
+    "ConfirmationManager",
+    "PathValidator",
 ]

@@ -68,3 +68,7 @@ class AuditRepository(BaseRepository):
                 "details": json.loads(row["details_json"] or "{}"),
             })
         return results
+
+    # Backward-compatible convenience aliases
+    log_event = log_audit
+    get_logs = list_audit_logs

@@ -1,7 +1,7 @@
 """Permission level definitions and classification."""
 
 from enum import IntEnum
-from typing import Self
+from typing import Any, Self
 
 
 class PermissionLevel(IntEnum):
@@ -29,9 +29,13 @@ class PermissionLevel(IntEnum):
     ADMIN = 5
 
     @classmethod
-    def from_string(cls, name: str) -> "PermissionLevel":
-        """Convert a case-insensitive string name to a PermissionLevel."""
-        normalized = name.strip().upper()
+    def from_string(cls, name: Any) -> "PermissionLevel":
+        """Convert a case-insensitive string name or int to a PermissionLevel."""
+        if isinstance(name, cls):
+            return name
+        if isinstance(name, int) or (isinstance(name, str) and name.isdigit()):
+            return cls(int(name))
+        normalized = str(name).strip().upper()
         try:
             return cls[normalized]
         except KeyError:

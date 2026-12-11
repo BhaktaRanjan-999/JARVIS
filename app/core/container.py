@@ -27,20 +27,77 @@ class ServiceContainer:
         self.memory_repo: Optional[MemoryRepository] = None
         self.settings_repo: Optional[SettingsRepository] = None
         self.task_repo: Optional[TaskRepository] = None
+        self.reminder_repo: Optional[Any] = None
+        self.automation_repo: Optional[Any] = None
+        self.notification_repo: Optional[Any] = None
+        self.timer_repo: Optional[Any] = None
+        self.workspace_repo: Optional[Any] = None
+
+        # Memory Subsystem
+        self.memory_store: Optional[Any] = None
+        self.memory_manager: Optional[Any] = None
+
+        # Notifications & Automation (Phase 11)
+        self.notification_service: Optional[Any] = None
+        self.task_manager: Optional[Any] = None
+        self.reminder_manager: Optional[Any] = None
+        self.timer_manager: Optional[Any] = None
+        self.automation_engine: Optional[Any] = None
+        self.scheduler_service: Optional[Any] = None
+
+        # Developer / Coding Agent Subsystem (Phase 12)
+        self.secret_protector: Optional[Any] = None
+        self.workspace_manager: Optional[Any] = None
+        self.code_reader: Optional[Any] = None
+        self.controlled_terminal: Optional[Any] = None
+        self.code_editor: Optional[Any] = None
+        self.test_runner: Optional[Any] = None
+        self.git_manager: Optional[Any] = None
+        self.project_analyzer: Optional[Any] = None
+
+        # Vision & Screen Understanding Subsystem (Phase 13)
+        self.vision_provider: Optional[Any] = None
+        self.ocr_provider: Optional[Any] = None
+        self.vision_input_handler: Optional[Any] = None
+        self.vision_privacy_protector: Optional[Any] = None
+        self.screen_analyzer: Optional[Any] = None
+        self.visual_error_analyzer: Optional[Any] = None
+        self.browser_vision_service: Optional[Any] = None
+        self.camera_service: Optional[Any] = None
+
+        # Plugins, Skills & Integrations Subsystem (Phase 14)
+        self.event_bus: Optional[Any] = None
+        self.plugin_manager: Optional[Any] = None
+        self.media_provider: Optional[Any] = None
+        self.github_provider: Optional[Any] = None
+        self.email_provider: Optional[Any] = None
+        self.calendar_provider: Optional[Any] = None
+        self.chat_provider: Optional[Any] = None
+        self.smarthome_provider: Optional[Any] = None
+        self.gameserver_provider: Optional[Any] = None
+        self.companion_manager: Optional[Any] = None
 
         # Security
         self.security_manager: Optional[SecurityManager] = None
+        self.confirmation_manager: Optional[Any] = None
 
         # Tools
         self.tool_registry: ToolRegistry = ToolRegistry()
 
-        # AI
+        # AI & Reasoning
         self.ai_provider: Optional[BaseAIProvider] = None
+        self.context_manager: Optional[Any] = None
+        self.tool_router: Optional[Any] = None
+        self.command_processor: Optional[Any] = None
 
         # Voice
         self.wakeword_service: Optional[BaseWakeWordService] = None
+        self.voice_orchestrator: Optional[Any] = None
 
         # UI & Windows Tray
         self.ui_app: Optional[Any] = None
         self.tray_manager: Optional[Any] = None
         self.main_window: Optional[Any] = None
+
+        # System & Backup (Phase 15)
+        self.backup_manager: Optional[Any] = None

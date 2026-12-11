@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 from typing import Any, Optional
 
+from app.config.paths import resolve_data_path
 from app.config.settings import Settings
 from app.logging.redaction import redact_sensitive_data, redact_sensitive_text
 
@@ -130,7 +131,7 @@ def setup_logging(settings: Settings) -> None:
 
     # File Handler
     if settings.logging.file_path:
-        log_path = Path(settings.logging.file_path)
+        log_path = resolve_data_path(settings.logging.file_path)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         file_handler = RotatingFileHandler(
             filename=str(log_path),

@@ -8,11 +8,34 @@ import argparse
 import sys
 import time
 
+from app.core.windows_compat import configure_windows_dll_search
+
+# Configure Windows DLL environment and preload System32 ICU before any Qt modules load
+configure_windows_dll_search()
+
 from app.config.loader import get_settings
 from app.core.lifecycle import ApplicationLifecycle, LifecycleState
 from app.logging import get_logger
+from app.system.diagnostics import DiagnosticsManager, HealthStatus
 
 logger = get_logger("main")
+
+
+def setup_exception_handler() -> None:
+    """Install global unhandled exception hook to prevent silent process crashes."""
+    def handle_unhandled_exception(exc_type, exc_value, exc_traceback):
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc_value, exc_traceback)
+            return
+        logger.critical(
+            "Unhandled critical exception in JARVIS host process",
+            event="unhandled_crash",
+            exc_info=(exc_type, exc_value, exc_traceback),
+        )
+        print(f"\n[CRITICAL ERROR] An unexpected error occurred: {exc_value}")
+        print("Detailed diagnostics have been written to data/logs/jarvis.log.")
+
+    sys.excepthook = handle_unhandled_exception
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -45,32 +68,27 @@ def parse_arguments() -> argparse.Namespace:
 
 
 def run_diagnostics(lifecycle: ApplicationLifecycle) -> int:
-    """Execute startup checks in headless mode and print a diagnostic report."""
-    print("=" * 60)
-    print(" JARVIS SELF-DIAGNOSTIC & READINESS CHECK")
-    print("=" * 60)
-
+    """Execute startup checks in headless mode and print structured diagnostic report."""
     success = lifecycle.initialize(headless=True)
+    diag_mgr = DiagnosticsManager(lifecycle)
+    report = diag_mgr.run_diagnostics()
 
-    print(f"\nOverall Lifecycle State: {lifecycle.state.name}")
-    print("-" * 60)
-    for service, status in lifecycle.service_statuses.items():
-        print(f"  [{status:<12}] {service.upper()}")
-    print("-" * 60)
+    print("\n" + report.to_text())
 
     tools = lifecycle.container.tool_registry.list_tools()
     print(f"\nRegistered Tools ({len(tools)}):")
     for tool in tools:
-        print(f"  - {tool.name:<18} [{tool.required_permission.name:<14}] {tool.description}")
+        print(f"  - {tool.name:<24} [{tool.required_permission.name:<16}] {tool.description}")
 
     lifecycle.shutdown()
     print("\nDiagnostics complete.")
-    print("=" * 60)
-    return 0 if success else 1
+    print("=" * 68)
+    return 0 if (success and report.overall_status != HealthStatus.FAIL) else 1
 
 
 def main() -> int:
     """Application entry point."""
+    setup_exception_handler()
     args = parse_arguments()
     settings = get_settings()
 
@@ -122,6 +140,13 @@ def main() -> int:
         exit_code = ui_app.exec()
         lifecycle.shutdown()
         return exit_code
+
+    if not args.headless:
+        err_msg = lifecycle.service_statuses.get("ui", "UI application failed to initialize.")
+        logger.critical(f"JARVIS desktop GUI failed to start: {err_msg}", event="gui_startup_failed")
+        print(f"\n[JARVIS CRITICAL] Desktop GUI failed to initialize: {err_msg}")
+        lifecycle.shutdown()
+        return 1
 
     lifecycle.shutdown()
     return 0

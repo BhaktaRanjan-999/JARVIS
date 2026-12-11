@@ -1,6 +1,18 @@
 """Pytest shared fixtures for JARVIS test suite."""
 
 import os
+import sys
+
+# Ensure Windows loads native System32 ICU before any PySide6 modules
+if sys.platform == "win32":
+    system32_icu = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icuuc.dll")
+    if os.path.isfile(system32_icu):
+        try:
+            import ctypes
+            ctypes.cdll.LoadLibrary(system32_icu)
+        except Exception:
+            pass
+
 import tempfile
 from pathlib import Path
 import pytest

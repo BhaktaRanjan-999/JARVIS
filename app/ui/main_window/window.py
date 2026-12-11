@@ -1,7 +1,7 @@
 """Main desktop user interface window for JARVIS using PySide6."""
 
 from typing import TYPE_CHECKING, Optional
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QCloseEvent, QFont
 from PySide6.QtWidgets import (
     QFrame,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.logging import get_logger
+from app.voice.states import VoiceState
 
 if TYPE_CHECKING:
     from app.core.lifecycle import ApplicationLifecycle
@@ -32,6 +33,9 @@ class MainWindow(QMainWindow):
     Minimizes to Windows system tray on close instead of exiting application.
     """
 
+    chat_message_signal = Signal(str, str)
+    voice_state_signal = Signal(object)
+
     def __init__(self, lifecycle: "ApplicationLifecycle", parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.lifecycle = lifecycle
@@ -44,8 +48,15 @@ class MainWindow(QMainWindow):
             self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
         self.setWindowOpacity(self.settings.ui.opacity)
 
+        self.chat_message_signal.connect(self._safe_append_chat)
+        self.voice_state_signal.connect(self._safe_set_voice_state)
+
         self._apply_styling()
         self._init_ui()
+
+        if self.lifecycle.container.voice_orchestrator:
+            self.lifecycle.container.voice_orchestrator.add_state_listener(self.set_voice_state)
+            self.set_voice_state(self.lifecycle.container.voice_orchestrator.state)
 
     def _apply_styling(self) -> None:
         """Apply modern dark-mode stylesheet."""
@@ -84,6 +95,27 @@ class MainWindow(QMainWindow):
                 border-radius: 12px;
                 padding: 3px 10px;
                 font-size: 11px;
+            }
+            QLabel#voiceBadge {
+                background-color: #0F172A;
+                color: #38BDF8;
+                border: 1px solid #0284C7;
+                border-radius: 12px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            QPushButton#interruptButton {
+                background-color: #DC2626;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 8px;
+                padding: 4px 12px;
+                font-weight: 700;
+                font-size: 11px;
+            }
+            QPushButton#interruptButton:hover {
+                background-color: #B91C1C;
             }
             QTextEdit#chatDisplay {
                 background-color: #0F172A;
@@ -157,6 +189,16 @@ class MainWindow(QMainWindow):
         self.status_badge.setObjectName("statusBadge")
         header_layout.addWidget(self.status_badge)
 
+        self.voice_badge = QLabel("VOICE: STANDBY", header)
+        self.voice_badge.setObjectName("voiceBadge")
+        header_layout.addWidget(self.voice_badge)
+
+        self.btn_interrupt = QPushButton("⏹ Stop Speech", header)
+        self.btn_interrupt.setObjectName("interruptButton")
+        self.btn_interrupt.setVisible(False)
+        self.btn_interrupt.clicked.connect(self._on_interrupt_clicked)
+        header_layout.addWidget(self.btn_interrupt)
+
         self.security_badge = QLabel(f"SECURITY: {self.settings.security.default_permission}", header)
         self.security_badge.setObjectName("securityBadge")
         header_layout.addWidget(self.security_badge)
@@ -188,10 +230,40 @@ class MainWindow(QMainWindow):
         btn_echo.clicked.connect(self._run_echo_test)
         sidebar_layout.addWidget(btn_echo)
 
+        btn_wake = QPushButton("Simulate Wake", sidebar)
+        btn_wake.setObjectName("secondaryButton")
+        btn_wake.clicked.connect(self._simulate_wake)
+        sidebar_layout.addWidget(btn_wake)
+
         btn_diag = QPushButton("Diagnostics", sidebar)
         btn_diag.setObjectName("secondaryButton")
         btn_diag.clicked.connect(self._run_diagnostics)
         sidebar_layout.addWidget(btn_diag)
+
+        btn_memories = QPushButton("Memories", sidebar)
+        btn_memories.setObjectName("secondaryButton")
+        btn_memories.clicked.connect(self._open_memory_manager)
+        sidebar_layout.addWidget(btn_memories)
+
+        btn_automations = QPushButton("Automations", sidebar)
+        btn_automations.setObjectName("secondaryButton")
+        btn_automations.clicked.connect(self._open_automation_manager)
+        sidebar_layout.addWidget(btn_automations)
+
+        btn_developer = QPushButton("Developer", sidebar)
+        btn_developer.setObjectName("secondaryButton")
+        btn_developer.clicked.connect(self._open_developer_manager)
+        sidebar_layout.addWidget(btn_developer)
+
+        btn_vision = QPushButton("Vision", sidebar)
+        btn_vision.setObjectName("secondaryButton")
+        btn_vision.clicked.connect(self._open_vision_manager)
+        sidebar_layout.addWidget(btn_vision)
+
+        btn_plugins = QPushButton("Plugins", sidebar)
+        btn_plugins.setObjectName("secondaryButton")
+        btn_plugins.clicked.connect(self._open_plugin_manager)
+        sidebar_layout.addWidget(btn_plugins)
 
         sidebar_layout.addStretch()
 
@@ -241,7 +313,10 @@ class MainWindow(QMainWindow):
         self.chat_display.append(f"<span style='color: #64748B;'>[SYSTEM] {text}</span><br>")
 
     def append_chat(self, role: str, message: str) -> None:
-        """Append user or assistant message with distinct styling."""
+        """Thread-safely append user or assistant message with distinct styling."""
+        self.chat_message_signal.emit(role, message)
+
+    def _safe_append_chat(self, role: str, message: str) -> None:
         if role.lower() == "user":
             formatted = f"<div style='margin-bottom: 8px;'><b style='color: #38BDF8;'>USER:</b> {message}</div>"
         else:
@@ -256,15 +331,19 @@ class MainWindow(QMainWindow):
         self.input_field.clear()
         self.append_chat("user", text)
 
-        # Process with AI Provider / Brain Service
+        # Process with Command Processor / Tool Router or fallback to AI Provider
         try:
-            ai_provider = self.lifecycle.container.ai_provider
-            if ai_provider:
+            processor = getattr(self.lifecycle.container, "command_processor", None) or self.lifecycle.container.tool_router
+            if processor:
+                resp = processor.process_command(text)
+                self.append_chat("assistant", resp.content)
+            elif self.lifecycle.container.ai_provider:
                 from app.ai.models import ChatMessage
                 tools = self.lifecycle.container.tool_registry.get_function_declarations()
-                resp = ai_provider.generate([ChatMessage(role="user", content=text)], tools=tools)
-                reply = resp.content or "Command processed."
-                self.append_chat("assistant", reply)
+                ai_resp = self.lifecycle.container.ai_provider.generate(
+                    [ChatMessage(role="user", content=text)], tools=tools
+                )
+                self.append_chat("assistant", ai_resp.content or "Command processed.")
             else:
                 self.append_chat("assistant", "AI provider not available.")
         except Exception as e:
@@ -295,6 +374,31 @@ class MainWindow(QMainWindow):
     def _run_diagnostics(self) -> None:
         diag_lines = [f"{k.upper()}: {v}" for k, v in self.lifecycle.service_statuses.items()]
         self.append_system_message("Diagnostic Report:\n" + "\n".join(diag_lines))
+
+    def _open_memory_manager(self) -> None:
+        from app.ui.memory.dialog import MemoryManagerDialog
+        dlg = MemoryManagerDialog(self.lifecycle, self)
+        dlg.exec()
+
+    def _open_automation_manager(self) -> None:
+        from app.ui.automation.dialog import AutomationManagerDialog
+        dlg = AutomationManagerDialog(self.lifecycle, self)
+        dlg.exec()
+
+    def _open_developer_manager(self) -> None:
+        from app.ui.developer.dialog import DeveloperManagerDialog
+        dlg = DeveloperManagerDialog(self.lifecycle, self)
+        dlg.exec()
+
+    def _open_vision_manager(self) -> None:
+        from app.ui.vision.dialog import VisionManagerDialog
+        dlg = VisionManagerDialog(self.lifecycle, self)
+        dlg.exec()
+
+    def _open_plugin_manager(self) -> None:
+        from app.ui.plugins.dialog import PluginManagerDialog
+        dlg = PluginManagerDialog(self.lifecycle, self)
+        dlg.exec()
 
     def minimize_to_tray(self) -> None:
         """Explicitly minimize the main window to the Windows system tray."""
@@ -333,3 +437,56 @@ class MainWindow(QMainWindow):
             event.accept()
             logger.info("Main window closed, close_to_tray disabled. Shutting down JARVIS.", event="window_close_shutdown")
             self.lifecycle.shutdown()
+
+    def _simulate_wake(self) -> None:
+        """Trigger wake event via voice orchestrator or wakeword service."""
+        if self.lifecycle.container.voice_orchestrator:
+            self.lifecycle.container.voice_orchestrator.trigger_wake()
+        elif self.lifecycle.container.wakeword_service and hasattr(self.lifecycle.container.wakeword_service, "simulate_wake"):
+            self.lifecycle.container.wakeword_service.simulate_wake()
+
+    def _on_interrupt_clicked(self) -> None:
+        """Interrupt speech immediately."""
+        if self.lifecycle.container.voice_orchestrator:
+            self.lifecycle.container.voice_orchestrator.interrupt_speech()
+
+    def set_voice_state(self, state: VoiceState) -> None:
+        """Thread-safely queue voice state update to main GUI thread."""
+        self.voice_state_signal.emit(state)
+
+    def _safe_set_voice_state(self, state: VoiceState) -> None:
+        """Update voice state badge and interrupt button state on the main GUI thread."""
+        phrase = getattr(self.settings.wakeword, "phrase", "Hey JARVIS")
+
+        if state == VoiceState.LISTENING_FOR_WAKEWORD:
+            status_text = f'● Waiting for "{phrase}"'
+            style = "background-color: #0F172A; color: #38BDF8; border: 1px solid #0284C7; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+        elif state == VoiceState.LISTENING:
+            status_text = "● Listening..."
+            style = "background-color: #064E3B; color: #6EE7B7; border: 1px solid #10B981; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+        elif state == VoiceState.PROCESSING:
+            status_text = "● Processing..."
+            style = "background-color: #78350F; color: #FDE68A; border: 1px solid #F59E0B; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+        elif state == VoiceState.SPEAKING:
+            status_text = "● Speaking..."
+            style = "background-color: #4C1D95; color: #E9D5FF; border: 1px solid #8B5CF6; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = True
+        elif state == VoiceState.PAUSED:
+            status_text = "● Voice Paused"
+            style = "background-color: #1E293B; color: #94A3B8; border: 1px solid #475569; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+        elif state == VoiceState.ERROR:
+            status_text = "● Voice Error"
+            style = "background-color: #7F1D1D; color: #FECACA; border: 1px solid #EF4444; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+        else:
+            status_text = "● Standby"
+            style = "background-color: #0F172A; color: #64748B; border: 1px solid #334155; border-radius: 12px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            show_interrupt = False
+
+        self.voice_badge.setText(status_text)
+        self.voice_badge.setStyleSheet(style)
+        self.btn_interrupt.setVisible(show_interrupt)

@@ -17,6 +17,16 @@ class ToolResult(BaseModel):
     error: Optional[str] = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    @property
+    def message(self) -> Optional[str]:
+        return self.metadata.get("message")
+
+    @property
+    def output(self) -> str:
+        if isinstance(self.data, str):
+            return self.data
+        return self.message or str(self.data or "")
+
     @classmethod
     def ok(cls, data: Any = None, **metadata: Any) -> "ToolResult":
         return cls(success=True, data=data, metadata=metadata)

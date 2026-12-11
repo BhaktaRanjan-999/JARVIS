@@ -10,6 +10,7 @@ import sqlite3
 import threading
 from typing import Generator, Optional
 
+from app.config.paths import resolve_data_path
 from app.config.settings import DatabaseSettings
 from app.logging import get_logger
 
@@ -21,11 +22,10 @@ class DatabaseManager:
 
     def __init__(self, settings: DatabaseSettings, base_dir: Optional[Path] = None):
         self.settings = settings
-        root = base_dir or Path.cwd()
         if settings.path == ":memory:":
             self.db_path = ":memory:"
         else:
-            resolved_path = (root / settings.path).resolve()
+            resolved_path = resolve_data_path(settings.path, base_dir=base_dir)
             resolved_path.parent.mkdir(parents=True, exist_ok=True)
             self.db_path = str(resolved_path)
 
