@@ -116,3 +116,10 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Release binaries
+release/*.exe
+release/*.zip
+!release/README.txt
+!release/SHA256SUMS.txt
+
